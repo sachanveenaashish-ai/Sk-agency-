@@ -2,6 +2,8 @@ name: Build APK
 on:
   push:
   workflow_dispatch:
+permissions:
+  contents: write
 jobs:
   build:
     runs-on: ubuntu-latest
@@ -20,8 +22,10 @@ jobs:
           rm -rf test
           sed -i 's|<application|<uses-permission android:name="android.permission.INTERNET"/>\n    <application|' android/app/src/main/AndroidManifest.xml
           flutter pub get
-          flutter build apk --release
-      - uses: actions/upload-artifact@v4
-        with:
-          name: sk-agency-apk
-          path: app/build/app/outputs/flutter-apk/app-release.apk
+          flutter build apk --release --dart-define=SUPABASE_URL="${{ secrets.SUPABASE_URL }}" --dart-define=SUPABASE_KEY="${{ secrets.SUPABASE_KEY }}"
+      - name: Publish APK
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          cp app/build/app/outputs/flutter-apk/app-release.apk sk-agency.apk
+          gh release create "build-${{ github.run_number }}-${{ github.run_attempt }}" sk-agency.apk --title "SK Agency build ${{ github.run_number }}" --notes "Tap sk-agency.apk to download"
